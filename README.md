@@ -24,6 +24,6 @@ nix run . -- --no-runtime
 
 ## Outputs
 
-- `packages.x86_64-linux.default` / `sunbird` — Discord Phoenix wrapped with Sunbird (`libphoenix.so` via `LD_PRELOAD`)
+- `packages.x86_64-linux.default` / `sunbird` — Discord Phoenix linked with Sunbird (`libphoenix.so` via `DT_NEEDED`)
 - `packages.x86_64-linux.discord-phoenix` — Discord Phoenix without Sunbird
 - `packages.x86_64-linux.libphoenix` — Patched `libphoenix.so`

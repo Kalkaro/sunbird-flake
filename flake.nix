@@ -118,55 +118,9 @@
         '';
 
         meta = {
-          description = "Sunbird preload loader for Discord Phoenix";
+          description = "Sunbird loader for Discord Phoenix";
           homepage = "https://github.com/sunbird-tools/sunbird";
           license = lib.licenses.eupl12;
-          platforms = [ system ];
-        };
-      };
-
-      discord-phoenix = pkgs.stdenv.mkDerivation {
-        pname = "discord-phoenix";
-        version = discordVersion;
-        dontUnpack = true;
-        dontStrip = true;
-
-        nativeBuildInputs = [
-          pkgs.autoPatchelfHook
-          pkgs.brotli
-          pkgs.makeWrapper
-        ];
-
-        buildInputs = commonLibs;
-
-        runtimeDependencies = map lib.getLib commonLibs;
-
-        appendRunpaths =
-          map (p: "${lib.getLib p}/lib") commonLibs
-          ++ [
-            "${pkgs.addDriverRunpath.driverLink}/lib"
-          ];
-
-        installPhase = ''
-          runHook preInstall
-
-          mkdir -p $out/opt/discord-phoenix $out/bin
-          brotli -dc ${discordDistro} | tar -x -C $out/opt/discord-phoenix --strip-components=1 files
-
-          rm -f $out/opt/discord-phoenix/lib/discord-phoenix/modules/discord_cef-0/discord_cef/libvulkan.so.1
-
-          makeWrapper $out/opt/discord-phoenix/bin/discord-phoenix $out/bin/discord-phoenix \
-            --prefix GST_PLUGIN_SYSTEM_PATH_1_0 : "${gstPluginPath}" \
-            --suffix PATH : "${lib.makeBinPath [ pkgs.libnotify pkgs.xdg-utils ]}"
-
-          runHook postInstall
-        '';
-
-        meta = {
-          description = "Discord native Rust client (Phoenix)";
-          homepage = "https://discord.com";
-          license = lib.licenses.unfree;
-          mainProgram = "discord-phoenix";
           platforms = [ system ];
         };
       };
@@ -185,46 +139,107 @@
         mimeTypes = [ "x-scheme-handler/discord" ];
       };
 
-      sunbird = pkgs.stdenv.mkDerivation {
-        pname = "sunbird";
-        version = "${sunbirdVersion}-discord-${discordVersion}";
-        dontUnpack = true;
+      mkDiscordPhoenix =
+        { withSunbird }:
+        pkgs.stdenv.mkDerivation {
+          pname = if withSunbird then "sunbird" else "discord-phoenix";
+          version = if withSunbird then "${sunbirdVersion}-discord-${discordVersion}" else discordVersion;
+          dontUnpack = true;
+          dontStrip = true;
 
-        nativeBuildInputs = [
-          pkgs.copyDesktopItems
-        ];
+          nativeBuildInputs = [
+            pkgs.autoPatchelfHook
+            pkgs.brotli
+            pkgs.makeWrapper
+            pkgs.patchelf
+          ] ++ lib.optionals withSunbird [ pkgs.copyDesktopItems ];
 
-        desktopItems = [ sunbirdDesktopItem ];
+          buildInputs = commonLibs ++ lib.optionals withSunbird [ libphoenix ];
 
-        installPhase = ''
-          runHook preInstall
+          runtimeDependencies = map lib.getLib commonLibs;
 
-          mkdir -p $out/bin
-          cat > $out/bin/sunbird <<'EOF'
-          #!${pkgs.runtimeShell}
-          set -eu
-          while [ "''${1:-}" = "--no-runtime" ] || [ "''${1:-}" = "--gate-only" ]; do
-            export SUNBIRD_GATE_ONLY=1
-            shift
-          done
-          export LD_PRELOAD="${libphoenix}/lib/libphoenix.so''${LD_PRELOAD:+:''${LD_PRELOAD}}"
-          exec "${discord-phoenix}/bin/discord-phoenix" "$@"
-          EOF
-          chmod +x $out/bin/sunbird
+          appendRunpaths =
+            map (p: "${lib.getLib p}/lib") commonLibs
+            ++ lib.optionals withSunbird [ "${libphoenix}/lib" ]
+            ++ [
+              "${pkgs.addDriverRunpath.driverLink}/lib"
+            ];
 
-          install -Dm644 ${sunbirdIcon} $out/share/icons/hicolor/scalable/apps/sunbird.svg
+          desktopItems = lib.optionals withSunbird [ sunbirdDesktopItem ];
 
-          runHook postInstall
-        '';
+          installPhase = ''
+            runHook preInstall
 
-        meta = {
-          description = "Discord Phoenix with Sunbird loader and plugin platform";
-          homepage = "https://sunbird.tools";
-          license = lib.licenses.eupl12;
-          mainProgram = "sunbird";
-          platforms = [ system ];
+            mkdir -p $out/opt/discord-phoenix $out/bin
+            brotli -dc ${discordDistro} | tar -x -C $out/opt/discord-phoenix --strip-components=1 files
+
+            rm -f $out/opt/discord-phoenix/lib/discord-phoenix/modules/discord_cef-0/discord_cef/libvulkan.so.1
+
+            ${lib.optionalString withSunbird ''
+              patchelf --add-needed libphoenix.so $out/opt/discord-phoenix/bin/discord-phoenix
+              install -Dm644 ${sunbirdIcon} $out/share/icons/hicolor/scalable/apps/sunbird.svg
+
+              cat > $out/bin/sunbird <<EOF
+              #!${pkgs.runtimeShell}
+              set -eu
+              while [ "\''${1:-}" = "--no-runtime" ] || [ "\''${1:-}" = "--gate-only" ]; do
+                export SUNBIRD_GATE_ONLY=1
+                shift
+              done
+              killed=""
+              for p in /proc/[0-9]*; do
+                pid=\''${p#/proc/}
+                [ "\$pid" = "\$$" ] && continue
+                case "\$(readlink "\$p/exe" 2>/dev/null || true)" in
+                  */discord-phoenix)
+                    if ! grep -q libphoenix "\$p/maps" 2>/dev/null; then
+                      kill "\$pid" 2>/dev/null || true
+                      killed="\$killed \$pid"
+                    fi
+                    ;;
+                esac
+              done
+              if [ -n "\$killed" ]; then
+                for _ in 1 2 3 4 5 6 7 8 9 10; do
+                  alive=""
+                  for pid in \$killed; do
+                    kill -0 "\$pid" 2>/dev/null && alive=1
+                  done
+                  [ -z "\$alive" ] && break
+                  sleep 0.2
+                done
+              fi
+              export GST_PLUGIN_SYSTEM_PATH_1_0="${gstPluginPath}\''${GST_PLUGIN_SYSTEM_PATH_1_0:+:\''${GST_PLUGIN_SYSTEM_PATH_1_0}}"
+              export PATH="\''${PATH}:${lib.makeBinPath [ pkgs.libnotify pkgs.xdg-utils ]}"
+              exec "$out/opt/discord-phoenix/bin/discord-phoenix" "\$@"
+              EOF
+              chmod +x $out/bin/sunbird
+            ''}
+
+            ${lib.optionalString (!withSunbird) ''
+              makeWrapper $out/opt/discord-phoenix/bin/discord-phoenix $out/bin/discord-phoenix \
+                --prefix GST_PLUGIN_SYSTEM_PATH_1_0 : "${gstPluginPath}" \
+                --suffix PATH : "${lib.makeBinPath [ pkgs.libnotify pkgs.xdg-utils ]}"
+            ''}
+
+            runHook postInstall
+          '';
+
+          meta = {
+            description =
+              if withSunbird then
+                "Discord Phoenix with Sunbird loader and plugin platform"
+              else
+                "Discord native Rust client (Phoenix)";
+            homepage = if withSunbird then "https://sunbird.tools" else "https://discord.com";
+            license = if withSunbird then lib.licenses.eupl12 else lib.licenses.unfree;
+            mainProgram = if withSunbird then "sunbird" else "discord-phoenix";
+            platforms = [ system ];
+          };
         };
-      };
+
+      sunbird = mkDiscordPhoenix { withSunbird = true; };
+      discord-phoenix = mkDiscordPhoenix { withSunbird = false; };
     in
     {
       packages.${system} = {
