@@ -91,31 +91,30 @@
         pname = "sunbird-libphoenix";
         version = sunbirdVersion;
         dontUnpack = true;
+        dontStrip = true;
+        dontPatchELF = true;
 
         nativeBuildInputs = [
-          pkgs.autoPatchelfHook
           pkgs.patchelf
-        ];
-
-        buildInputs = [
-          pkgs.stdenv.cc.cc.lib
         ];
 
         installPhase = ''
           runHook preInstall
           install -Dm755 ${libphoenixSrc} $out/lib/libphoenix.so
+          patchelf --set-rpath "${lib.makeLibraryPath (
+            map lib.getLib (
+              with pkgs;
+              [
+                curl
+                fontconfig
+                gst_all_1.gstreamer
+                wayland
+                libxcb
+                xz
+              ]
+            )
+          )}" $out/lib/libphoenix.so
           runHook postInstall
-        '';
-
-        postFixup = ''
-          patchelf --add-rpath ${lib.makeLibraryPath [
-            pkgs.curl
-            pkgs.fontconfig
-            pkgs.gst_all_1.gstreamer
-            pkgs.wayland
-            pkgs.libxcb
-            pkgs.xz
-          ]} $out/lib/libphoenix.so
         '';
 
         meta = {
@@ -133,14 +132,20 @@
         dontStrip = true;
 
         nativeBuildInputs = [
-          pkgs.addDriverRunpath
           pkgs.autoPatchelfHook
           pkgs.brotli
           pkgs.makeWrapper
-          pkgs.patchelf
         ];
 
         buildInputs = commonLibs;
+
+        runtimeDependencies = map lib.getLib commonLibs;
+
+        appendRunpaths =
+          map (p: "${lib.getLib p}/lib") commonLibs
+          ++ [
+            "${pkgs.addDriverRunpath.driverLink}/lib"
+          ];
 
         installPhase = ''
           runHook preInstall
@@ -155,20 +160,6 @@
             --suffix PATH : "${lib.makeBinPath [ pkgs.libnotify pkgs.xdg-utils ]}"
 
           runHook postInstall
-        '';
-
-        postFixup = ''
-          rpath="${lib.makeLibraryPath commonLibs}"
-          for bin in \
-            $out/opt/discord-phoenix/bin/discord-phoenix \
-            $out/opt/discord-phoenix/lib/discord-phoenix/discord_media \
-            $out/opt/discord-phoenix/lib/discord-phoenix/libdiscord_media_core.so \
-            $out/opt/discord-phoenix/lib/discord-phoenix/video-codec-probe \
-            $out/opt/discord-phoenix/lib/discord-phoenix/modules/discord_cef-0/discord_cef/libcef.so
-          do
-            patchelf --add-rpath "$rpath" "$bin"
-            addDriverRunpath "$bin"
-          done
         '';
 
         meta = {
