@@ -13,17 +13,17 @@
       };
       inherit (pkgs) lib;
 
-      discordVersion = "2.0.100825";
-      sunbirdVersion = "0.8.1";
+      discordVersion = "2.0.101321";
+      sunbirdVersion = "0.8.5";
 
       discordDistro = pkgs.fetchurl {
-        url = "https://development.dl2.discordapp.net/distro/phoenix/development/linux/x64/${discordVersion}/full.distro";
-        hash = "sha256-DXwvix5nLvluDtKT46Urf/IEvJfuE2pXh/3+V73aVAI=";
+        url = "https://stable.dl2.discordapp.net/distro/phoenix/stable/linux/x64/${discordVersion}/full.distro";
+        hash = "sha256-UMvHljG9H0JvAbd1MzwMLVeapOVlwifYu7X+OMYShXc=";
       };
 
       libphoenixSrc = pkgs.fetchurl {
         url = "https://github.com/sunbird-tools/sunbird/releases/download/v${sunbirdVersion}/libphoenix-linux-x86_64.so";
-        hash = "sha256-vwpo/y7fbVGxsEVItaSmar1DZQ8n5QAqVdc65SY+OmU=";
+        hash = "sha256-+522ZpQjygPczH8j9DfSxpjMy0Q9ZmVwrRpW7wSUhlg=";
       };
 
       sunbirdIcon = pkgs.fetchurl {
@@ -107,6 +107,7 @@
               [
                 curl
                 fontconfig
+                glib
                 gst_all_1.gstreamer
                 wayland
                 libxcb
