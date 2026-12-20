@@ -13,12 +13,12 @@
       };
       inherit (pkgs) lib;
 
-      discordVersion = "2.0.101989";
+      discordVersion = "2.0.101321";
       sunbirdVersion = "0.8.5";
 
       discordDistro = pkgs.fetchurl {
         url = "https://stable.dl2.discordapp.net/distro/phoenix/stable/linux/x64/${discordVersion}/full.distro";
-        hash = "sha256-jbN3ewAq93Li1iQM5hy4NgpSqy872LoujK7tUeOGKm4=";
+        hash = "sha256-UMvHljG9H0JvAbd1MzwMLVeapOVlwifYu7X+OMYShXc=";
       };
 
       libphoenixSrc = pkgs.fetchurl {
