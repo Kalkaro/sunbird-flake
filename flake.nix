@@ -13,17 +13,17 @@
       };
       inherit (pkgs) lib;
 
-      discordVersion = "2.0.101321";
-      sunbirdVersion = "0.8.5";
+      discordVersion = "2.0.101652";
+      sunbirdVersion = "0.8.7";
 
       discordDistro = pkgs.fetchurl {
         url = "https://stable.dl2.discordapp.net/distro/phoenix/stable/linux/x64/${discordVersion}/full.distro";
-        hash = "sha256-UMvHljG9H0JvAbd1MzwMLVeapOVlwifYu7X+OMYShXc=";
+        hash = "sha256-UXd5pUiBUTFOCiiwI3ZQm+iWwF7L/iNf0GJpO/kaZN0=";
       };
 
       libphoenixSrc = pkgs.fetchurl {
         url = "https://github.com/sunbird-tools/sunbird/releases/download/v${sunbirdVersion}/libphoenix-linux-x86_64.so";
-        hash = "sha256-+522ZpQjygPczH8j9DfSxpjMy0Q9ZmVwrRpW7wSUhlg=";
+        hash = "sha256-1jDMrnetupFr+vohsyFXzsV6aSYYzQ1JDnBsc3xcq5w=";
       };
 
       sunbirdIcon = pkgs.fetchurl {
